@@ -1,0 +1,21 @@
+# Tool configuration only. This project is a runnable app, not a distributable
+# package, so there is deliberately no [project] table or build backend —
+# `pip install -r requirements.txt` is the whole install story.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 90
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = [
+    "E501",  # line length is handled by the formatter
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E402"]  # conftest sets sys.path before the project imports

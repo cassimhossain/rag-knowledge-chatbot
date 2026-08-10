@@ -1,0 +1,31 @@
+# Secrets — NEVER commit these
+.env
+
+# Vector database (rebuild anytime with: python ingest.py)
+db/
+
+# Client / private documents — do not publish client data
+data/documents/*
+!data/documents/sample_handbook.md
+
+# Python junk
+__pycache__/
+*.pyc
+.venv/
+venv/
+env/
+*.egg-info/
+
+# Test / lint caches
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# OS / editor noise
+.DS_Store
+.vscode/
+.idea/
+
+# Streamlit secrets (used only when deploying)
+.streamlit/secrets.toml
