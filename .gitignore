@@ -3,6 +3,7 @@
 
 # Vector database (rebuild anytime with: python ingest.py)
 db/
+db-*/
 
 # Client / private documents — do not publish client data
 data/documents/*

@@ -4,20 +4,57 @@
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-Chat with your company documents. Drop in PDFs, text, or markdown files and ask
+Chat with your company documents. Drop in PDFs, Word documents, text, or markdown files and ask
 questions in plain English — the bot answers **only from your documents** and
 cites its sources, so it never makes things up.
 
 Built with **Python · OpenAI · ChromaDB · Streamlit** — no LangChain, no hidden
 abstractions. Every step of the RAG pipeline is about 400 lines you can read.
 
-## 🎬 Demo
+## 🎬 Live demo
 
-> Record a 30-second walkthrough and drop the GIF or Loom link here.
+**BrightNest Home customer-support bot:** *(add your Streamlit link here once deployed)*
+
+A fictional online store's support assistant. Ask about shipping, returns,
+payment methods or product care, and it answers from the store's support guide
+with sources. Ask something the guide doesn't cover and it says so instead of guessing.
+
+### Run the demo yourself
+
+```bash
+DOCUMENTS_DIR=data/demo DB_DIR=db-demo DEMO_MODE=true \
+BOT_TITLE="BrightNest Home Support" \
+BOT_SUBTITLE="24/7 answers about orders, shipping and returns" \
+EXAMPLE_QUESTIONS="How long does shipping take?|Can I return bedding?|How do I care for cast iron?" \
+make run
+```
+
+The vector database is built automatically on first start, so a fresh
+deployment needs no separate ingest step.
+
+### Deploy it free on Streamlit Community Cloud
+
+1. Sign in at share.streamlit.io with GitHub and choose **Create app**.
+2. Pick this repo, branch `main`, main file `app.py`.
+3. Under **Advanced settings → Secrets**, paste:
+
+   ```toml
+   OPENAI_API_KEY = "sk-..."
+   DOCUMENTS_DIR = "data/demo"
+   DB_DIR = "db-demo"
+   DEMO_MODE = "true"
+   DEMO_MAX_QUESTIONS = "15"
+   BOT_TITLE = "BrightNest Home Support"
+   BOT_SUBTITLE = "24/7 answers about orders, shipping and returns"
+   EXAMPLE_QUESTIONS = "How long does shipping take?|Can I return bedding?|How do I care for cast iron?"
+   ```
+
+4. In your OpenAI dashboard, set a monthly **usage limit** (for example $5)
+   before sharing the link publicly.
 
 ## ✨ Features
 
-- **Multi-format ingestion** — PDF, TXT, and Markdown files
+- **Multi-format ingestion** — PDF, Word (.docx, including tables), TXT, and Markdown files
 - **Bounded chunking** — paragraph-aware splitting with overlap; `CHUNK_SIZE` is a
   hard ceiling, not an average, so no chunk ever silently doubles in size
 - **Source citations** — every answer shows the file, chunk, and similarity score
@@ -111,6 +148,12 @@ Every knob lives in `config.py` and can be overridden in `.env`:
 | `CHUNK_OVERLAP` | `200` chars | Overlap between neighbouring chunks |
 | `TOP_K` | `4` | Chunks retrieved per question |
 | `MIN_SIMILARITY` | `0.15` | Below this score a chunk is treated as irrelevant |
+| `DOCUMENTS_DIR` | `data/documents` | Folder the bot learns from |
+| `DB_DIR` | `db` | Where the vector database is stored |
+| `BOT_TITLE` / `BOT_SUBTITLE` | generic | Rename the bot for each client |
+| `EXAMPLE_QUESTIONS` | handbook questions | One-click questions, separated by `\|` |
+| `DEMO_MODE` | `false` | Hides developer text and caps questions per visitor |
+| `DEMO_MAX_QUESTIONS` | `15` | Question cap per visitor in demo mode |
 
 Embeddings from different models are not comparable, so if you change
 `EMBEDDING_MODEL` you must rebuild the index with `make reset`.
@@ -157,4 +200,4 @@ MIT — see [LICENSE](LICENSE).
 **Qasim Mushtaq** — Mechanical Engineer · Robotics & AI Master's @ NUST · Building
 AI automation tools for small tech teams.
 
-Connect on [LinkedIn](https://linkedin.com/in/YOUR-PROFILE-SLUG) — I post a build like this every week.
+Connect on [LinkedIn](https://linkedin.com/in/qasimushtaq) — I post a build like this every week.

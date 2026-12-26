@@ -55,8 +55,10 @@ EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "text-embedding-3-small")
 # Paths
 # ---------------------------------------------------------------------------
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR / "data" / "documents"   # put your PDFs / txt / md here
-DB_DIR = BASE_DIR / "db"                     # ChromaDB persists here
+# Put your PDFs / Word / txt / md here. Override with DOCUMENTS_DIR, e.g.
+# DOCUMENTS_DIR=data/demo to serve the BrightNest customer-support demo.
+DATA_DIR = BASE_DIR / os.getenv("DOCUMENTS_DIR", "data/documents")
+DB_DIR = BASE_DIR / os.getenv("DB_DIR", "db")  # ChromaDB persists here
 
 # ---------------------------------------------------------------------------
 # Chunking + retrieval settings
@@ -71,6 +73,30 @@ TOP_K = int(os.getenv("TOP_K", "4"))                    # chunks retrieved per q
 # question with no good match produces "not in the knowledge base" instead of
 # an answer built from the four least-bad chunks in the database.
 MIN_SIMILARITY = float(os.getenv("MIN_SIMILARITY", "0.15"))
+
+# ---------------------------------------------------------------------------
+# Branding + public demo settings
+# ---------------------------------------------------------------------------
+# Rename the bot for each client without touching code.
+BOT_TITLE = os.getenv("BOT_TITLE", "Knowledge Chatbot")
+BOT_SUBTITLE = os.getenv(
+    "BOT_SUBTITLE", "Ask questions about your documents. Answers include sources."
+)
+
+# Example questions shown as one-click buttons, separated by "|".
+EXAMPLE_QUESTIONS = [
+    q.strip()
+    for q in os.getenv(
+        "EXAMPLE_QUESTIONS",
+        "What is the refund policy?|How many annual leave days do employees get?",
+    ).split("|")
+    if q.strip()
+]
+
+# DEMO_MODE hides the developer instructions and caps questions per visitor,
+# so a public demo link cannot run up your OpenAI bill.
+DEMO_MODE = os.getenv("DEMO_MODE", "false").lower() in {"1", "true", "yes"}
+DEMO_MAX_QUESTIONS = int(os.getenv("DEMO_MAX_QUESTIONS", "15"))
 
 if CHUNK_OVERLAP >= CHUNK_SIZE:
     raise ValueError(

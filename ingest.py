@@ -29,7 +29,7 @@ from config import (
     require_api_key,
 )
 
-SUPPORTED_EXTENSIONS = {".pdf", ".txt", ".md"}
+SUPPORTED_EXTENSIONS = {".pdf", ".txt", ".md", ".docx"}
 
 
 # ---------------------------------------------------------------------------
@@ -41,6 +41,18 @@ def load_text(path: Path) -> str:
         reader = PdfReader(str(path))
         pages = [page.extract_text() or "" for page in reader.pages]
         return "\n\n".join(pages)
+    if path.suffix.lower() == ".docx":
+        # Imported lazily so the tests and PDF-only setups never need it.
+        from docx import Document
+
+        doc = Document(str(path))
+        parts = [p.text for p in doc.paragraphs]
+        # Tables hold a lot of business content (price lists, FAQs), so read
+        # each row as one line instead of silently dropping it.
+        for table in doc.tables:
+            for row in table.rows:
+                parts.append(" | ".join(cell.text.strip() for cell in row.cells))
+        return "\n\n".join(t for t in parts if t.strip())
     # .txt and .md files are already plain text
     return path.read_text(encoding="utf-8", errors="ignore")
 
@@ -149,29 +161,35 @@ def prune_deleted_sources(collection, current_files: set[str]) -> list[str]:
 # ---------------------------------------------------------------------------
 # 4. STORE — save vectors + text + metadata into ChromaDB
 # ---------------------------------------------------------------------------
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Ingest documents into ChromaDB")
-    parser.add_argument(
-        "--reset", action="store_true", help="Delete the collection and start fresh"
-    )
-    args = parser.parse_args()
-
-    files = sorted(
+def find_documents() -> list[Path]:
+    """Every supported file under DATA_DIR, in a stable order."""
+    return sorted(
         p for p in DATA_DIR.glob("**/*") if p.suffix.lower() in SUPPORTED_EXTENSIONS
     )
+
+
+def ingest_documents(reset: bool = False, log=print) -> int:
+    """
+    Load, chunk, embed and store every document in DATA_DIR.
+
+    Returns the number of chunks written. Raises RuntimeError when there is
+    nothing to ingest, so callers (the CLI, or the app on first start in a
+    fresh deployment) can show the message their own way.
+    """
+    files = find_documents()
     if not files:
-        sys.exit(
+        raise RuntimeError(
             f"No documents found in {DATA_DIR}.\n"
-            "Add at least one .pdf, .txt, or .md file and run again."
+            "Add at least one .pdf, .docx, .txt, or .md file and run again."
         )
 
     openai_client = OpenAI(api_key=require_api_key())
     chroma_client = chromadb.PersistentClient(path=str(DB_DIR))
 
-    if args.reset:
+    if reset:
         try:
             chroma_client.delete_collection(COLLECTION_NAME)
-            print("Existing collection deleted.")
+            log("Existing collection deleted.")
         except Exception:
             pass  # collection did not exist yet — that is fine
 
@@ -181,16 +199,16 @@ def main() -> None:
 
     total_chunks = 0
     for path in files:
-        print(f"Processing {path.name} ...")
+        log(f"Processing {path.name} ...")
         text = load_text(path)
         if not text.strip():
-            print(f"  WARNING: no text extracted from {path.name} — skipping "
-                  "(scanned PDFs need OCR first).")
+            log(f"  WARNING: no text extracted from {path.name} — skipping "
+                "(scanned PDFs need OCR first).")
             continue
 
         chunks = chunk_text(text)
         if not chunks:
-            print(f"  WARNING: {path.name} produced no chunks — skipping.")
+            log(f"  WARNING: {path.name} produced no chunks — skipping.")
             continue
 
         embeddings = embed_texts(openai_client, chunks)
@@ -210,16 +228,29 @@ def main() -> None:
             ids=ids, documents=chunks, embeddings=embeddings, metadatas=metadatas
         )
         total_chunks += len(chunks)
-        print(f"  Stored {len(chunks)} chunks.")
+        log(f"  Stored {len(chunks)} chunks.")
 
     removed = prune_deleted_sources(collection, {p.name for p in files})
     for name in removed:
-        print(f"Removed chunks for deleted file: {name}")
+        log(f"Removed chunks for deleted file: {name}")
 
-    print("-" * 50)
-    print(f"Done. {len(files)} file(s), {total_chunks} chunks in collection "
-          f"'{COLLECTION_NAME}'.")
-    print(f"Database location: {DB_DIR}")
+    log("-" * 50)
+    log(f"Done. {len(files)} file(s), {total_chunks} chunks in collection "
+        f"'{COLLECTION_NAME}'.")
+    log(f"Database location: {DB_DIR}")
+    return total_chunks
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Ingest documents into ChromaDB")
+    parser.add_argument(
+        "--reset", action="store_true", help="Delete the collection and start fresh"
+    )
+    args = parser.parse_args()
+    try:
+        ingest_documents(reset=args.reset)
+    except RuntimeError as exc:
+        sys.exit(str(exc))
 
 
 if __name__ == "__main__":

@@ -117,11 +117,7 @@ class RAGEngine:
         # generation call whose only honest output is "I don't know".
         if not chunks:
             return {
-                "answer": (
-                    f"{NO_ANSWER}\n\nTry rephrasing the question, or add a "
-                    "document covering this topic to `data/documents/` and "
-                    "run `python ingest.py`."
-                ),
+                "answer": f"{NO_ANSWER}\n\nTry rephrasing the question.",
                 "sources": [],
             }
 
