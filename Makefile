@@ -7,7 +7,7 @@ BIN    := $(VENV)/bin
 
 .DEFAULT_GOAL := help
 
-.PHONY: help setup install ingest reset run test lint fmt clean
+.PHONY: help setup install ingest reset run serve demo test lint fmt clean
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -32,6 +32,16 @@ reset: $(VENV)  ## Wipe the vector database and re-ingest from scratch
 
 run: $(VENV)  ## Launch the Streamlit chat app
 	$(BIN)/streamlit run app.py
+
+serve: $(VENV)  ## Launch the web server: widget, demo page and /admin
+	$(BIN)/uvicorn server:app --reload --port 8000
+
+demo: $(VENV)  ## Run the BrightNest demo store locally (free local embeddings)
+	DOCUMENTS_DIR=data/demo DB_DIR=db-demo EMBEDDING_PROVIDER=local CITE_INLINE=false \
+	BUSINESS_NAME="BrightNest Home" BOT_TITLE="BrightNest Help" \
+	BOT_SUBTITLE="Answers about orders, shipping and returns" \
+	EXAMPLE_QUESTIONS="How long does shipping take?|Can I return bedding?|Do you ship to Canada?" \
+	$(BIN)/uvicorn server:app --reload --port 8000
 
 test: $(VENV)  ## Run the test suite
 	$(BIN)/pytest

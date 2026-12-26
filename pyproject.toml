@@ -19,3 +19,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["E402"]  # conftest sets sys.path before the project imports
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI declares request parameters with calls in defaults; that is its API.
+extend-immutable-calls = ["fastapi.File", "fastapi.Header", "fastapi.Depends"]

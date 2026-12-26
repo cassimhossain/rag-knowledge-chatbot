@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BrightNest Home: live AI support chatbot demo</title>
+<meta name="description" content="Try a live AI customer-support chatbot that answers only from a store's own documents, with sources.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;650&family=Young+Serif&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --indigo: #26385A;
+    --eucalyptus: #7E9C8E;
+    --porcelain: #F6F7F5;
+    --ink: #1E2430;
+    --honey: #E0A93B;
+    --line: #DCE1DC;
+    --muted: #5A6372;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    font: 400 17px/1.6 Figtree, system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--porcelain);
+  }
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid var(--honey); outline-offset: 3px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  /* Demo bar: the one place that says this is a demo, and what to do */
+  .demo {
+    background: var(--indigo);
+    color: #fff;
+    font-size: 15px;
+  }
+  .demo .wrap {
+    display: flex; gap: 16px; align-items: center; justify-content: space-between;
+    padding-top: 12px; padding-bottom: 12px; flex-wrap: wrap;
+  }
+  .demo p { margin: 0; max-width: 70ch; }
+  .demo strong { font-weight: 650; color: var(--honey); }
+  .demo a.cta {
+    flex: none; background: var(--honey); color: var(--ink); text-decoration: none;
+    font-weight: 650; padding: 8px 16px; border-radius: 8px;
+  }
+
+  nav .wrap {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-top: 22px; padding-bottom: 22px; gap: 24px;
+  }
+  .logo { font-family: "Young Serif", Georgia, serif; font-size: 26px; text-decoration: none; letter-spacing: -0.01em; }
+  .logo span { color: var(--eucalyptus); }
+  nav ul { display: flex; gap: 28px; list-style: none; margin: 0; padding: 0; font-weight: 500; }
+  nav ul a { text-decoration: none; }
+  nav ul a:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+  /* Hero */
+  .hero { padding: 56px 0 72px; }
+  .hero .wrap { display: grid; grid-template-columns: 1.15fr 1fr; gap: 56px; align-items: center; }
+  .hero h1 {
+    font-family: "Young Serif", Georgia, serif; font-weight: 400;
+    font-size: clamp(44px, 6.4vw, 84px); line-height: 1.02; letter-spacing: -0.025em;
+    margin: 0 0 24px; color: var(--indigo);
+  }
+  .hero p.lede { font-size: 20px; color: var(--muted); max-width: 36ch; margin: 0 0 32px; }
+  .btn {
+    display: inline-block; font: inherit; font-weight: 650; cursor: pointer;
+    padding: 13px 22px; border-radius: 10px; text-decoration: none; border: 2px solid var(--indigo);
+  }
+  .btn.solid { background: var(--indigo); color: #fff; }
+  .btn.ghost { background: transparent; color: var(--indigo); margin-left: 10px; }
+
+  /* The still life: abstract shapes for linen, a bowl and a skillet */
+  .still {
+    position: relative; aspect-ratio: 1 / 1; border-radius: 24px; overflow: hidden;
+    background: #E6EBE6;
+  }
+  .still .linen { position: absolute; inset: 0 0 46% 0; background:
+      repeating-linear-gradient(90deg, rgba(38,56,90,.06) 0 2px, transparent 2px 7px),
+      repeating-linear-gradient(0deg, rgba(38,56,90,.05) 0 2px, transparent 2px 9px), #C9D6CF; }
+  .still .table { position: absolute; inset: 54% 0 0 0; background: #B98F63; }
+  .still .table::after { content: ""; position: absolute; inset: 0; background:
+      repeating-linear-gradient(178deg, rgba(0,0,0,.05) 0 3px, transparent 3px 22px); }
+  .still .bowl { position: absolute; left: 12%; bottom: 30%; width: 38%; aspect-ratio: 2 / 1;
+      background: var(--porcelain); border-radius: 0 0 999px 999px; box-shadow: inset 0 -14px 0 rgba(126,156,142,.35); }
+  .still .pan { position: absolute; right: 10%; bottom: 22%; width: 34%; aspect-ratio: 1; border-radius: 50%;
+      background: radial-gradient(circle at 50% 50%, #3A3F47 0 58%, #23272E 59% 100%); }
+  .still .pan::after { content: ""; position: absolute; right: -46%; top: 44%; width: 52%; height: 12%;
+      background: #23272E; border-radius: 6px; }
+  .still .vase { position: absolute; left: 56%; bottom: 46%; width: 12%; height: 30%;
+      background: var(--indigo); border-radius: 40% 40% 18% 18% / 20% 20% 12% 12%; }
+
+  /* Policies straight from the support guide the bot reads */
+  .promises { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: #fff; }
+  .promises ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); }
+  .promises li { padding: 26px 24px; }
+  .promises li + li { border-left: 1px solid var(--line); }
+  .promises b { display: block; font-weight: 650; font-size: 18px; }
+  .promises span { color: var(--muted); font-size: 15px; }
+
+  /* Products */
+  .shop { padding: 80px 0; }
+  .shop h2 {
+    font-family: "Young Serif", Georgia, serif; font-weight: 400; font-size: 40px;
+    letter-spacing: -0.015em; margin: 0 0 8px; color: var(--indigo);
+  }
+  .shop .intro { color: var(--muted); margin: 0 0 36px; max-width: 60ch; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; }
+  .product .tile { aspect-ratio: 4 / 5; border-radius: 14px; position: relative; overflow: hidden; margin-bottom: 14px; }
+  .t-linen { background: repeating-linear-gradient(90deg, rgba(255,255,255,.25) 0 2px, transparent 2px 8px), #9FB5AA; }
+  .t-stone { background: radial-gradient(circle at 50% 46%, #F6F7F5 0 30%, #E2E6E1 31% 36%, #CFD6D0 37%); }
+  .t-iron  { background: radial-gradient(circle at 46% 50%, #3A3F47 0 33%, #23272E 34% 40%, #D9CFC1 41%); }
+  .t-oak   { background: linear-gradient(160deg, transparent 0 30%, #C29A6B 30% 70%, transparent 70%), #EDE6DA; }
+  .product h3 { margin: 0; font-size: 17px; font-weight: 650; }
+  .product .price { color: var(--muted); margin: 2px 0 10px; }
+  .ask {
+    font: inherit; font-size: 14px; font-weight: 500; background: none; border: 0; padding: 0;
+    color: var(--indigo); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left;
+  }
+  .ask:hover { color: var(--eucalyptus); }
+
+  /* How it was built: for the business owner evaluating the demo */
+  .about { background: #fff; border-top: 1px solid var(--line); padding: 72px 0; }
+  .about .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; }
+  .about h2 { font-family: "Young Serif", Georgia, serif; font-weight: 400; font-size: 34px; margin: 0 0 16px; color: var(--indigo); }
+  .about p { color: var(--muted); margin: 0 0 14px; max-width: 58ch; }
+  .about ul { margin: 0; padding-left: 20px; color: var(--ink); }
+  .about li { margin-bottom: 10px; }
+
+  footer { padding: 32px 0 120px; color: var(--muted); font-size: 14px; }
+
+  @media (max-width: 900px) {
+    .hero .wrap, .about .wrap { grid-template-columns: 1fr; gap: 40px; }
+    .grid { grid-template-columns: repeat(2, 1fr); }
+    nav ul { display: none; }
+  }
+  @media (max-width: 600px) {
+    .promises ul { grid-template-columns: 1fr; }
+    .promises li + li { border-left: 0; border-top: 1px solid var(--line); }
+    .btn.ghost { margin: 12px 0 0; }
+    .shop { padding: 56px 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="demo">
+  <div class="wrap">
+    <p><strong>Live demo.</strong> BrightNest is a made-up store. Its support chatbot is real: it answers only from the store's support guide. Try it in the corner, and ask it something the guide doesn't cover too.</p>
+    <a class="cta" href="https://github.com/cassimhossain/rag-knowledge-chatbot">Get one for your business</a>
+  </div>
+</div>
+
+<nav>
+  <div class="wrap">
+    <a class="logo" href="#">Bright<span>Nest</span></a>
+    <ul>
+      <li><a href="#shop">Bedding</a></li>
+      <li><a href="#shop">Kitchen</a></li>
+      <li><a href="#shop">Living</a></li>
+      <li><a href="#help" onclick="kbWidget && kbWidget.open(); return false;">Help</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <h1>Slow mornings start at home.</h1>
+        <p class="lede">Washed linen, stoneware and cast iron, made to be used every day and kept for years.</p>
+        <a class="btn solid" href="#shop">Shop the collection</a>
+        <button class="btn ghost" type="button" onclick="kbWidget.open()">Ask our assistant</button>
+      </div>
+      <div class="still" role="img" aria-label="Linen, a stoneware bowl, a vase and a cast iron skillet on an oak table">
+        <div class="linen"></div><div class="table"></div>
+        <div class="vase"></div><div class="bowl"></div><div class="pan"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="promises" aria-label="Store policies">
+    <ul class="wrap">
+      <li><b>Free US shipping over $50</b><span>Ships the same day when you order before 2 PM ET</span></li>
+      <li><b>30-day returns</b><span>Free return shipping within the US</span></li>
+      <li><b>Lifetime cookware warranty</b><span>Covers defects in all our cast iron</span></li>
+    </ul>
+  </section>
+
+  <section class="shop" id="shop">
+    <div class="wrap">
+      <h2>Everyday pieces</h2>
+      <p class="intro">Unsure about care, returns or delivery? Each product has a question you can send straight to the assistant.</p>
+      <div class="grid">
+        <article class="product">
+          <div class="tile t-linen" aria-hidden="true"></div>
+          <h3>Washed linen duvet set</h3>
+          <p class="price">$189</p>
+          <button class="ask" type="button" data-q="How do I wash linen bedding?">How do I wash linen?</button>
+        </article>
+        <article class="product">
+          <div class="tile t-stone" aria-hidden="true"></div>
+          <h3>Stoneware dinner set for four</h3>
+          <p class="price">$96</p>
+          <button class="ask" type="button" data-q="Is the ceramic dinnerware oven safe?">Is it oven safe?</button>
+        </article>
+        <article class="product">
+          <div class="tile t-iron" aria-hidden="true"></div>
+          <h3>10-inch cast iron skillet</h3>
+          <p class="price">$58</p>
+          <button class="ask" type="button" data-q="Can I put cast iron in the dishwasher?">Dishwasher safe?</button>
+        </article>
+        <article class="product">
+          <div class="tile t-oak" aria-hidden="true"></div>
+          <h3>Oak serving board</h3>
+          <p class="price">$42</p>
+          <button class="ask" type="button" data-q="What warranty do you offer?">What's the warranty?</button>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="about" id="help">
+    <div class="wrap">
+      <div>
+        <h2>How this assistant works</h2>
+        <p>It reads a business's own documents (FAQs, policies, product guides, PDFs or Word files) and answers customers' questions from them, any time of day.</p>
+        <p>If the answer isn't in the documents, it says so instead of guessing. Every answer shows which document it came from.</p>
+      </div>
+      <ul>
+        <li>Added to any website with one line of code: WordPress, Shopify, Wix or a custom site</li>
+        <li>The owner updates documents from a simple admin page, with no code needed</li>
+        <li>A usage report lists the questions customers asked that the documents didn't cover yet</li>
+        <li>Replies in the customer's language</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">BrightNest Home is a fictional store created to demonstrate the chatbot. Its products, policies and contact details are invented.</div>
+</footer>
+
+<script>
+  fetch("/api/config").then(function (r) { return r.json(); }).then(function (c) {
+    if (c.contact_url && /^https:\/\//.test(c.contact_url)) document.querySelector(".demo .cta").href = c.contact_url;
+  }).catch(function () {});
+  document.querySelectorAll(".ask").forEach(function (b) {
+    b.addEventListener("click", function () { if (window.kbWidget) kbWidget.ask(b.dataset.q); });
+  });
+</script>
+<script src="/widget.js" data-color="#26385A" data-accent="#E0A93B" data-open="true" defer></script>
+</body>
+</html>

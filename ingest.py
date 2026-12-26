@@ -12,11 +12,13 @@ Run it every time you add or change files in data/documents/:
 from __future__ import annotations
 
 import argparse
+import hashlib
+import re
 import sys
+import threading
 from pathlib import Path
 
 import chromadb
-from openai import OpenAI
 from pypdf import PdfReader
 
 from config import (
@@ -25,9 +27,11 @@ from config import (
     COLLECTION_NAME,
     DATA_DIR,
     DB_DIR,
-    EMBEDDING_MODEL,
-    require_api_key,
 )
+from providers import embedding_id, get_embedder
+
+# The web server ingests while it is answering questions; one ingest at a time.
+INGEST_LOCK = threading.Lock()
 
 SUPPORTED_EXTENSIONS = {".pdf", ".txt", ".md", ".docx"}
 
@@ -127,17 +131,90 @@ def chunk_text(
     return chunks
 
 
+_HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
+
+
+def split_sections(text: str) -> list[tuple[str, str]]:
+    """
+    Split Markdown into (heading path, body) pairs, e.g.
+    ("BrightNest Support > Returns and Refunds", "Most items can be...").
+    Text with no headings (most PDFs, Word files) comes back as one section.
+    """
+    sections: list[tuple[str, str]] = []
+    path: list[str] = []
+    body: list[str] = []
+
+    def flush() -> None:
+        content = "\n".join(body).strip()
+        if content:
+            sections.append((" > ".join(path), content))
+        body.clear()
+
+    for line in text.splitlines():
+        match = _HEADING.match(line)
+        if match:
+            flush()
+            level = len(match.group(1))
+            path[:] = path[: level - 1] + [match.group(2)]
+        else:
+            body.append(line)
+    flush()
+    return sections
+
+
+def chunk_document(
+    text: str, chunk_size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP
+) -> list[str]:
+    """
+    Chunk a whole document, section by section. Each chunk starts with its
+    heading path, so a chunk about refunds is labelled as being about refunds
+    even when the word never appears in it — a big lift for search quality.
+    Chunks never exceed `chunk_size`.
+    """
+    chunks: list[str] = []
+    for heading, body in split_sections(text):
+        label = f"{heading[: chunk_size // 4]}\n\n" if heading else ""
+        room = chunk_size - len(label)
+        for piece in chunk_text(body, room, min(overlap, room // 2)):
+            chunks.append(f"{label}{piece}")
+    return chunks
+
+
 # ---------------------------------------------------------------------------
-# 3. EMBED — convert chunks into vectors with OpenAI
+# 3. EMBED — see providers.py (OpenAI or free local model)
 # ---------------------------------------------------------------------------
-def embed_texts(client: OpenAI, texts: list[str]) -> list[list[float]]:
-    """Embed a list of strings. Batches of 100 keep requests well under limits."""
-    vectors = []
-    for i in range(0, len(texts), 100):
-        batch = texts[i : i + 100]
-        response = client.embeddings.create(model=EMBEDDING_MODEL, input=batch)
-        vectors.extend(item.embedding for item in response.data)
-    return vectors
+def file_fingerprint(text: str) -> str:
+    """Hash of a document's text plus the chunk settings that shape its chunks."""
+    raw = f"{CHUNK_SIZE}:{CHUNK_OVERLAP}:{embedding_id()}\n{text}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def open_collection(chroma_client, reset: bool = False, log=print):
+    """
+    Get the collection, rebuilding it if it was made with another embedding model.
+
+    Vectors from different models live in different spaces (even different
+    sizes), so mixing them gives garbage search results or a crash.
+    """
+    if not reset:
+        try:
+            existing = chroma_client.get_collection(COLLECTION_NAME)
+            built_with = (existing.metadata or {}).get("embedding")
+            if built_with and built_with != embedding_id():
+                log(f"Index was built with {built_with}; rebuilding for {embedding_id()}.")
+                reset = True
+        except Exception:
+            pass  # no collection yet
+    if reset:
+        try:
+            chroma_client.delete_collection(COLLECTION_NAME)
+            log("Existing collection deleted.")
+        except Exception:
+            pass  # collection did not exist yet — that is fine
+    return chroma_client.get_or_create_collection(
+        name=COLLECTION_NAME,
+        metadata={"hnsw:space": "cosine", "embedding": embedding_id()},
+    )
 
 
 def prune_deleted_sources(collection, current_files: set[str]) -> list[str]:
@@ -183,19 +260,14 @@ def ingest_documents(reset: bool = False, log=print) -> int:
             "Add at least one .pdf, .docx, .txt, or .md file and run again."
         )
 
-    openai_client = OpenAI(api_key=require_api_key())
+    with INGEST_LOCK:
+        return _ingest(files, reset, log)
+
+
+def _ingest(files: list[Path], reset: bool, log) -> int:
+    embed = get_embedder()
     chroma_client = chromadb.PersistentClient(path=str(DB_DIR))
-
-    if reset:
-        try:
-            chroma_client.delete_collection(COLLECTION_NAME)
-            log("Existing collection deleted.")
-        except Exception:
-            pass  # collection did not exist yet — that is fine
-
-    collection = chroma_client.get_or_create_collection(
-        name=COLLECTION_NAME, metadata={"hnsw:space": "cosine"}
-    )
+    collection = open_collection(chroma_client, reset=reset, log=log)
 
     total_chunks = 0
     for path in files:
@@ -206,12 +278,23 @@ def ingest_documents(reset: bool = False, log=print) -> int:
                 "(scanned PDFs need OCR first).")
             continue
 
-        chunks = chunk_text(text)
+        # Unchanged since the last ingest: keep its chunks, pay for nothing.
+        fingerprint = file_fingerprint(text)
+        stored = collection.get(where={"source": path.name}, include=["metadatas"])
+        stored_meta = stored.get("metadatas") or []
+        if stored_meta and all(
+            (m or {}).get("fingerprint") == fingerprint for m in stored_meta
+        ):
+            total_chunks += len(stored_meta)
+            log(f"  Unchanged — kept {len(stored_meta)} chunks.")
+            continue
+
+        chunks = chunk_document(text)
         if not chunks:
             log(f"  WARNING: {path.name} produced no chunks — skipping.")
             continue
 
-        embeddings = embed_texts(openai_client, chunks)
+        embeddings = embed(chunks)
 
         # Drop this file's previous chunks before writing the new ones. Upsert
         # alone is not enough: if an edited document now produces 8 chunks
@@ -221,7 +304,8 @@ def ingest_documents(reset: bool = False, log=print) -> int:
 
         ids = [f"{path.name}-{i}" for i in range(len(chunks))]
         metadatas = [
-            {"source": path.name, "chunk_index": i} for i in range(len(chunks))
+            {"source": path.name, "chunk_index": i, "fingerprint": fingerprint}
+            for i in range(len(chunks))
         ]
 
         collection.upsert(

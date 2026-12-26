@@ -31,19 +31,8 @@ st.set_page_config(page_title=BOT_TITLE, page_icon="💬", layout="wide")
 # ---------------------------------------------------------------------------
 @st.cache_resource(show_spinner=False)
 def get_engine() -> RAGEngine:
-    try:
-        engine = RAGEngine()
-        if engine.collection.count() > 0:
-            return engine
-    except RuntimeError as exc:
-        # A missing API key cannot be fixed by ingesting — surface it as is.
-        if "OPENAI_API_KEY" in str(exc):
-            raise
-    # No database (or an empty one): build it from the documents folder.
-    from ingest import ingest_documents
-
-    ingest_documents(log=lambda _msg: None)
-    return RAGEngine()
+    # Builds the index first if this is a fresh deployment.
+    return RAGEngine.load()
 
 
 def render_sources(sources: list[dict]) -> None:
@@ -140,22 +129,29 @@ if prompt and not limit_reached:
         st.markdown(prompt)
 
     with st.chat_message("assistant"):
-        with st.spinner("Searching the knowledge base..."):
-            history = [
-                {"role": m["role"], "content": m["content"]}
-                for m in st.session_state.messages[:-1]
-            ]
-            try:
-                result = engine.answer(prompt, history=history)
-            except Exception as exc:  # network, auth, rate limit, quota
-                # Keep the chat usable: report the failure in place and drop the
-                # unanswered question so the history never ends on a dead turn.
-                st.error(f"The request failed: {exc}")
-                st.session_state.messages.pop()
-                st.stop()
+        history = [
+            {"role": m["role"], "content": m["content"]}
+            for m in st.session_state.messages[:-1]
+        ]
+        found: dict = {"sources": []}
 
-        st.markdown(result["answer"])
-        render_sources(result["sources"])
+        def deltas():
+            for event in engine.stream_answer(prompt, history=history):
+                if event["type"] == "sources":
+                    found["sources"] = event["sources"]
+                elif event["type"] == "delta":
+                    yield event["text"]
+
+        try:
+            answer = st.write_stream(deltas())
+        except Exception as exc:  # network, auth, rate limit, quota
+            # Keep the chat usable: report the failure in place and drop the
+            # unanswered question so the history never ends on a dead turn.
+            st.error(f"The request failed: {exc}")
+            st.session_state.messages.pop()
+            st.stop()
+        render_sources(found["sources"])
+        result = {"answer": answer, "sources": found["sources"]}
 
     st.session_state.messages.append(
         {

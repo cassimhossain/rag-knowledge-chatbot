@@ -1,0 +1,39 @@
+# One-click deploy on Render: New → Blueprint → pick this repo.
+# Secrets marked sync:false are asked for during setup and never stored in git.
+services:
+  - type: web
+    name: brightnest-chatbot-demo
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: LLM_API_KEY
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: LLM_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: CHAT_MODEL
+        value: llama-3.3-70b-versatile
+      - key: EMBEDDING_PROVIDER
+        value: local
+      - key: DOCUMENTS_DIR
+        value: data/demo
+      - key: DB_DIR
+        value: db-demo
+      - key: BUSINESS_NAME
+        value: BrightNest Home
+      - key: BOT_TITLE
+        value: BrightNest Help
+      - key: BOT_SUBTITLE
+        value: Answers about orders, shipping and returns
+      - key: GREETING
+        value: "Hi! I'm BrightNest's assistant. Ask me about shipping, returns, payments or caring for your things."
+      - key: EXAMPLE_QUESTIONS
+        value: "How long does shipping take?|Can I return bedding?|Do you ship to Canada?"
+      - key: CITE_INLINE
+        value: "false"
+      - key: MAX_QUESTIONS_PER_IP
+        value: "25"
+      - key: DAILY_QUESTION_CAP
+        value: "500"

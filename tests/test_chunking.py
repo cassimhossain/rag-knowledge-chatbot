@@ -8,7 +8,7 @@ lose text at the boundaries make facts unfindable. These tests pin down both.
 
 import pytest
 
-from ingest import chunk_text
+from ingest import chunk_document, chunk_text, split_sections
 
 
 def test_short_text_is_a_single_chunk():
@@ -81,3 +81,25 @@ def test_every_chunk_adds_new_content():
     assert len(chunks) > 1
     for prev, nxt in zip(chunks, chunks[1:]):
         assert nxt not in prev
+
+
+def test_markdown_sections_keep_their_heading_path():
+    text = "# Guide\n\nIntro.\n\n## Returns\n\nWithin 30 days.\n\n### Bedding\n\nSealed only."
+    assert split_sections(text) == [
+        ("Guide", "Intro."),
+        ("Guide > Returns", "Within 30 days."),
+        ("Guide > Returns > Bedding", "Sealed only."),
+    ]
+
+
+def test_text_without_headings_is_one_section():
+    assert split_sections("Plain text.\n\nMore text.") == [("", "Plain text.\n\nMore text.")]
+
+
+def test_document_chunks_are_labelled_and_bounded():
+    body = "\n\n".join("word " * 40 for _ in range(10))
+    text = f"# Shop\n\n## Shipping\n\n{body}"
+    chunks = chunk_document(text, chunk_size=300, overlap=50)
+    assert len(chunks) > 1
+    assert all(c.startswith("Shop > Shipping\n\n") for c in chunks)
+    assert all(len(c) <= 300 for c in chunks), [len(c) for c in chunks]

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Chatbot admin</title>
+<style>
+  :root { --indigo:#26385A; --eucalyptus:#7E9C8E; --bg:#F6F7F5; --ink:#1E2430; --muted:#5A6372; --line:#DCE1DC; --honey:#E0A93B; --red:#9B2C22; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:400 16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  :focus-visible { outline:3px solid var(--honey); outline-offset:2px; }
+  header { background:var(--indigo); color:#fff; }
+  header .wrap { display:flex; align-items:center; justify-content:space-between; padding-top:16px; padding-bottom:16px; }
+  header h1 { margin:0; font-size:19px; font-weight:650; }
+  header a, header button { color:#fff; font:inherit; font-size:14px; background:none; border:0; cursor:pointer; text-decoration:underline; }
+  .wrap { max-width:980px; margin:0 auto; padding:0 24px; }
+  main { padding:32px 0 64px; }
+  section { background:#fff; border:1px solid var(--line); border-radius:12px; padding:24px; margin-bottom:24px; }
+  h2 { margin:0 0 4px; font-size:20px; }
+  .sub { color:var(--muted); margin:0 0 18px; font-size:15px; }
+  label { font-weight:600; display:block; margin-bottom:6px; }
+  input[type=password] { font:inherit; padding:10px 12px; border:1px solid #C8CEC7; border-radius:8px; width:100%; max-width:320px; }
+  .btn { font:inherit; font-weight:600; padding:10px 18px; border-radius:8px; border:2px solid var(--indigo); background:var(--indigo); color:#fff; cursor:pointer; }
+  .btn.light { background:#fff; color:var(--indigo); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; }
+  .msg { margin-top:12px; font-size:15px; min-height:1.5em; }
+  .msg.err { color:var(--red); }
+  .msg.ok { color:#2F6B4F; }
+  .drop { border:2px dashed #B7C0B6; border-radius:12px; padding:28px; text-align:center; color:var(--muted); cursor:pointer; }
+  .drop.over { border-color:var(--indigo); background:#EEF2F7; color:var(--indigo); }
+  .drop strong { color:var(--ink); }
+  table { width:100%; border-collapse:collapse; margin-top:18px; font-size:15px; }
+  th, td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--line); }
+  th { font-weight:600; color:var(--muted); font-size:14px; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .del { font:inherit; font-size:14px; color:var(--red); background:none; border:0; cursor:pointer; text-decoration:underline; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:22px; }
+  .stat { border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .stat b { display:block; font-size:28px; font-weight:650; font-variant-numeric:tabular-nums; }
+  .stat span { color:var(--muted); font-size:14px; }
+  .bars { display:flex; gap:4px; align-items:flex-end; height:120px; border-bottom:1px solid var(--line); margin-bottom:6px; }
+  .bar { flex:1; background:var(--eucalyptus); border-radius:3px 3px 0 0; min-height:2px; position:relative; }
+  .bar i { position:absolute; inset:auto 0 0 0; background:var(--indigo); border-radius:3px 3px 0 0; }
+  .legend { display:flex; gap:18px; font-size:13px; color:var(--muted); margin-bottom:22px; }
+  .legend span::before { content:""; display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; vertical-align:-1px; background:var(--indigo); }
+  .legend span.miss::before { background:var(--eucalyptus); }
+  h3 { font-size:16px; margin:0 0 4px; }
+  ol.gaps { margin:8px 0 0; padding-left:22px; }
+  ol.gaps li { margin-bottom:6px; }
+  ol.gaps small { color:var(--muted); }
+  .empty { color:var(--muted); font-size:15px; }
+  [hidden] { display:none !important; }
+  @media (max-width:640px){ .stats{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Chatbot admin</h1><div><a href="/">View chatbot</a> &nbsp; <button id="logout" type="button" hidden>Sign out</button></div></div></header>
+
+<main class="wrap">
+  <section id="login">
+    <h2>Sign in</h2>
+    <p class="sub">Enter the admin password set for this chatbot.</p>
+    <form id="loginForm" class="row">
+      <div><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required></div>
+      <button class="btn" type="submit">Sign in</button>
+    </form>
+    <p class="msg err" id="loginMsg" role="alert"></p>
+  </section>
+
+  <div id="app" hidden>
+    <section>
+      <h2>Documents</h2>
+      <p class="sub">The chatbot answers only from these files. Upload a new version with the same name to replace one.</p>
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="Upload documents">
+        <strong>Drop files here</strong> or click to choose. PDF, Word (.docx), TXT or Markdown.
+      </div>
+      <input id="file" type="file" multiple accept=".pdf,.docx,.txt,.md" hidden>
+      <p class="msg" id="docMsg" role="status"></p>
+      <table>
+        <thead><tr><th>File</th><th class="num">Size</th><th class="num">Sections indexed</th><th><span class="visually-hidden"></span></th></tr></thead>
+        <tbody id="docs"></tbody>
+      </table>
+    </section>
+
+    <section>
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <div><h2>Usage, last 30 days</h2><p class="sub" style="margin:0">Questions customers asked and how often the chatbot could answer.</p></div>
+        <button class="btn light" id="refresh" type="button">Refresh</button>
+      </div>
+      <div style="height:18px"></div>
+      <div class="stats">
+        <div class="stat"><b id="sTotal">0</b><span>questions asked</span></div>
+        <div class="stat"><b id="sRate">–</b><span>answered from your documents</span></div>
+        <div class="stat"><b id="sVisitors">0</b><span>visitors (counted per day)</span></div>
+      </div>
+      <div class="bars" id="bars" aria-hidden="true"></div>
+      <div class="legend"><span>Answered</span><span class="miss">Not in documents</span></div>
+      <h3>Questions your documents don't answer yet</h3>
+      <p class="sub" style="margin:0">Add this information to a document and the chatbot will start answering these.</p>
+      <ol class="gaps" id="gaps"></ol>
+    </section>
+  </div>
+</main>
+
+<script>
+(function () {
+  var KEY = "kb-admin-pw";
+  var pw = sessionStorage.getItem(KEY) || "";
+  var $ = function (id) { return document.getElementById(id); };
+
+  function api(path, opts) {
+    opts = opts || {};
+    opts.headers = Object.assign({ Authorization: "Bearer " + pw }, opts.headers || {});
+    return fetch(path, opts).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) { var e = new Error(j.detail || ("Request failed (" + r.status + ")")); e.status = r.status; throw e; }
+        return j;
+      });
+    });
+  }
+
+  function showApp(on) {
+    $("login").hidden = on; $("app").hidden = !on; $("logout").hidden = !on;
+  }
+
+  function loadDocs() {
+    return api("/api/admin/documents").then(function (d) {
+      var body = $("docs"); body.textContent = "";
+      if (!d.documents.length) {
+        var tr = body.insertRow(); var td = tr.insertCell(); td.colSpan = 4; td.className = "empty";
+        td.textContent = "No documents yet. Upload one so the chatbot has something to answer from.";
+      }
+      d.documents.forEach(function (doc) {
+        var tr = body.insertRow();
+        tr.insertCell().textContent = doc.name;
+        var s = tr.insertCell(); s.className = "num"; s.textContent = doc.size_kb + " KB";
+        var c = tr.insertCell(); c.className = "num"; c.textContent = doc.chunks;
+        var a = tr.insertCell(); var b = document.createElement("button");
+        b.className = "del"; b.type = "button"; b.textContent = "Delete";
+        b.addEventListener("click", function () { remove(doc.name); });
+        a.appendChild(b);
+      });
+    });
+  }
+
+  function loadStats() {
+    return api("/api/admin/stats?days=30").then(function (s) {
+      $("sTotal").textContent = s.total_questions;
+      $("sRate").textContent = s.answer_rate === null ? "–" : Math.round(s.answer_rate * 100) + "%";
+      $("sVisitors").textContent = s.visitor_days;
+      var bars = $("bars"); bars.textContent = "";
+      var max = Math.max.apply(null, s.per_day.map(function (d) { return d.questions; }).concat([1]));
+      s.per_day.forEach(function (d) {
+        var bar = document.createElement("div"); bar.className = "bar";
+        bar.style.height = (d.questions / max * 100) + "%";
+        bar.title = d.day + ": " + d.questions + " questions, " + d.answered + " answered";
+        var i = document.createElement("i"); i.style.height = (d.questions ? d.answered / d.questions * 100 : 0) + "%";
+        bar.appendChild(i); bars.appendChild(bar);
+      });
+      var gaps = $("gaps"); gaps.textContent = "";
+      if (!s.unanswered_questions.length) {
+        var li = document.createElement("li"); li.className = "empty"; li.style.listStyle = "none";
+        li.textContent = "None yet. Every question so far was answered.";
+        gaps.appendChild(li);
+      }
+      s.unanswered_questions.forEach(function (q) {
+        var li = document.createElement("li"); li.textContent = q.question + " ";
+        var sm = document.createElement("small"); sm.textContent = "asked " + q.times + (q.times === 1 ? " time" : " times");
+        li.appendChild(sm); gaps.appendChild(li);
+      });
+    });
+  }
+
+  function loadAll() {
+    return Promise.all([loadDocs(), loadStats()]).then(function () { showApp(true); }).catch(function (e) {
+      if (e.status === 401 || e.status === 403) {
+        sessionStorage.removeItem(KEY); showApp(false); $("loginMsg").textContent = e.message;
+      } else { $("docMsg").className = "msg err"; $("docMsg").textContent = e.message; }
+    });
+  }
+
+  function setMsg(text, kind) { var m = $("docMsg"); m.className = "msg " + (kind || ""); m.textContent = text; }
+
+  function upload(files) {
+    if (!files.length) return;
+    var fd = new FormData();
+    Array.prototype.forEach.call(files, function (f) { fd.append("files", f); });
+    setMsg("Uploading and indexing " + files.length + (files.length === 1 ? " file…" : " files…"));
+    api("/api/admin/documents", { method: "POST", body: fd }).then(function (r) {
+      setMsg("Uploaded " + r.saved.join(", ") + ". The chatbot can answer from it now.", "ok");
+      return loadDocs();
+    }).catch(function (e) { setMsg(e.message, "err"); });
+  }
+
+  function remove(name) {
+    if (!confirm("Delete " + name + "? The chatbot will stop answering from it.")) return;
+    setMsg("Deleting " + name + "…");
+    api("/api/admin/documents/" + encodeURIComponent(name), { method: "DELETE" }).then(function () {
+      setMsg("Deleted " + name + ".", "ok"); return loadDocs();
+    }).catch(function (e) { setMsg(e.message, "err"); });
+  }
+
+  $("loginForm").addEventListener("submit", function (e) {
+    e.preventDefault(); pw = $("pw").value; $("loginMsg").textContent = "";
+    sessionStorage.setItem(KEY, pw); loadAll();
+  });
+  $("logout").addEventListener("click", function () { sessionStorage.removeItem(KEY); pw = ""; showApp(false); });
+  $("refresh").addEventListener("click", loadStats);
+
+  var drop = $("drop"), file = $("file");
+  drop.addEventListener("click", function () { file.click(); });
+  drop.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); file.click(); } });
+  file.addEventListener("change", function () { upload(file.files); file.value = ""; });
+  ["dragenter", "dragover"].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add("over"); }); });
+  ["dragleave", "drop"].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.remove("over"); }); });
+  drop.addEventListener("drop", function (e) { upload(e.dataTransfer.files); });
+
+  if (pw) loadAll();
+})();
+</script>
+</body>
+</html>

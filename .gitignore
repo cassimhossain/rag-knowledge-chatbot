@@ -4,6 +4,7 @@
 # Vector database (rebuild anytime with: python ingest.py)
 db/
 db-*/
+analytics.sqlite3
 
 # Client / private documents — do not publish client data
 data/documents/*
