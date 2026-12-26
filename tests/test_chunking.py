@@ -50,7 +50,7 @@ def test_consecutive_chunks_overlap():
     assert len(chunks) > 2
     overlapping = sum(
         1
-        for prev, nxt in zip(chunks, chunks[1:])
+        for prev, nxt in zip(chunks, chunks[1:], strict=False)
         if nxt[:40] and nxt[:40] in prev
     )
     assert overlapping > 0, "expected at least some chunks to share an overlap tail"
@@ -79,7 +79,7 @@ def test_every_chunk_adds_new_content():
     para = " ".join(f"w{i}" for i in range(400))
     chunks = chunk_text(para, chunk_size=500, overlap=100)
     assert len(chunks) > 1
-    for prev, nxt in zip(chunks, chunks[1:]):
+    for prev, nxt in zip(chunks, chunks[1:], strict=False):
         assert nxt not in prev
 
 

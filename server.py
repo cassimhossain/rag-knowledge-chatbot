@@ -28,7 +28,6 @@ import threading
 from collections.abc import Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Optional
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -231,7 +230,7 @@ def chat(body: ChatRequest, request: Request) -> StreamingResponse:
 # ---------------------------------------------------------------------------
 # Admin API
 # ---------------------------------------------------------------------------
-def require_admin(authorization: Optional[str] = Header(default=None)) -> None:  # noqa: UP045
+def require_admin(authorization: str | None = Header(default=None)) -> None:
     if not config.ADMIN_PASSWORD:
         raise HTTPException(403, "Admin is disabled. Set ADMIN_PASSWORD to enable it.")
     supplied = (authorization or "").removeprefix("Bearer ").strip()

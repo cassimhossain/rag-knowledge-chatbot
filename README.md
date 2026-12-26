@@ -1,7 +1,7 @@
 # 📚 Knowledge Chatbot (RAG): answers from your own documents
 
 [![CI](https://github.com/cassimhossain/rag-knowledge-chatbot/actions/workflows/ci.yml/badge.svg)](https://github.com/cassimhossain/rag-knowledge-chatbot/actions/workflows/ci.yml)
-[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 An AI assistant for a business's website or team. You give it PDFs, Word
@@ -199,7 +199,7 @@ make lint     # ruff
 make help     # every available command
 ```
 
-CI runs on Python 3.9, 3.11 and 3.12. The tests use stand-in engines, which
+CI runs on Python 3.10, 3.12 and 3.13. The tests use stand-in engines, which
 proves that nothing in the suite makes a billable call.
 
 ## 📁 Project structure

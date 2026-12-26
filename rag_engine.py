@@ -102,7 +102,7 @@ def format_results(results: dict, min_similarity: float = MIN_SIMILARITY) -> lis
     distances = (results.get("distances") or [[]])[0]
 
     chunks = []
-    for doc, meta, dist in zip(documents, metadatas, distances):
+    for doc, meta, dist in zip(documents, metadatas, distances, strict=False):
         # cosine distance -> similarity score (1.0 = identical)
         score = round(1 - dist, 3)
         if score < min_similarity:

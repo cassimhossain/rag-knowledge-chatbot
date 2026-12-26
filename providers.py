@@ -11,7 +11,7 @@ code change.
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 from config import (
     EMBEDDING_MODEL,
